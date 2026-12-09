@@ -1,0 +1,92 @@
+﻿<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Route FP Strukdat</title>
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    crossorigin=""
+  />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>Route FP Strukdat</h1>
+      <span class="subtitle">Navigasi Multi-Tujuan &bull; Hitam Putih</span>
+    </div>
+    <div class="topbar-actions">
+      <button id="btn-sample" class="btn btn-outline" type="button">Muat Contoh</button>
+      <button id="btn-clear" class="btn btn-outline" type="button">Reset Peta</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="panel">
+        <h2>1. Pilih Titik di Peta</h2>
+        <div class="mode-toggle" role="group" aria-label="Mode klik peta">
+          <button id="mode-start" class="btn btn-active" type="button">
+            Titik Awal (S)
+          </button>
+          <button id="mode-dest" class="btn btn-outline" type="button">
+            + Titik Tujuan
+          </button>
+        </div>
+        <p id="hint-text" class="hint">
+          Klik peta untuk menentukan <strong>Titik Awal</strong>.
+        </p>
+
+        <div class="point-list-wrap">
+          <div class="point-row">
+            <span class="badge badge-start">S</span>
+            <span id="start-label" class="point-name">Belum dipilih</span>
+          </div>
+          <ul id="dest-list" class="dest-list"></ul>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>2. Metode Rute</h2>
+        <div class="algo-toggle" role="group" aria-label="Metode perhitungan rute">
+          <button id="algo-order" class="btn btn-active" type="button">
+            Sesuai Urutan
+          </button>
+          <button id="algo-greedy" class="btn btn-outline" type="button">
+            Otomatis (Greedy)
+          </button>
+        </div>
+        <button id="btn-calc" class="btn btn-primary btn-full" type="button">
+          Hitung &amp; Tampilkan Rute
+        </button>
+      </section>
+
+      <section class="panel result-panel">
+        <h2>3. Hasil Rute</h2>
+        <div id="result-empty" class="hint">
+          Pilih 1 titik awal dan minimal 2 titik tujuan, lalu klik <strong>Hitung &amp; Tampilkan Rute</strong>.
+        </div>
+        <div id="result-content" class="hidden">
+          <div class="total-box">
+            <span>Total Jarak</span>
+            <strong id="total-distance">0.00 km</strong>
+          </div>
+          <h3>Urutan Kunjungan &amp; Jarak Ruas</h3>
+          <ol id="segment-list" class="segment-list"></ol>
+        </div>
+      </section>
+    </aside>
+    <section class="map-wrap">
+      <div id="map"></div>
+    </section>
+  </main>
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    crossorigin=""
+  ></script>
+  <script src="app.js"></script>
+</body>
+</html>
+
