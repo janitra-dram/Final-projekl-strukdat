@@ -20,16 +20,28 @@ const FIXED_PLACES = [
   { id: "its", name: "ITS", lat: -7.2824, lng: 112.7949 },
   { id: "galaxy", name: "Galaxy Mall", lat: -7.2756, lng: 112.7806 },
   { id: "pakuwon", name: "Pakuwon City", lat: -7.2747, lng: 112.8065 },
-  { id: "hangtuah", name: "Universitas Hang Tuah", lat: -7.2913, lng: 112.7985 },
-  { id: "kogu", name: "Kogu Space", lat: -7.2892, lng: 112.7970 },
+  { id: "hangtuah", name: "Universitas Hang Tuah", lat: -7.293378, lng: 112.792538 },
+  { id: "kogu", name: "Kogu Space", lat: -7.289413, lng: 112.776617 },
+];
+
+const GRAPH_CONNECTIONS = [
+  ["its", "galaxy"],
+  ["its", "pakuwon"],
+  ["its", "kogu"],
+  ["galaxy", "kogu"],
+  ["pakuwon", "kogu"],
+  ["kogu", "hangtuah"],
+  ["pakuwon", "hangtuah"],
 ];
 
 let clickMode = "start";
 let algoMode = "order";
+let showGraph = false;
 
 let startPoint = null;
 let destinations = [];
 let routeLayer = null;
+let graphLayerGroup = L.layerGroup();
 const placeMarkers = {};
 
 const btnModeStart = document.getElementById("mode-start");
@@ -40,6 +52,8 @@ const destListEl = document.getElementById("dest-list");
 
 const btnAlgoOrder = document.getElementById("algo-order");
 const btnAlgoGreedy = document.getElementById("algo-greedy");
+const btnAlgoDijkstra = document.getElementById("algo-dijkstra");
+const btnGraph = document.getElementById("btn-graph");
 const btnCalc = document.getElementById("btn-calc");
 const btnSample = document.getElementById("btn-sample");
 const btnClear = document.getElementById("btn-clear");
@@ -48,6 +62,8 @@ const resultEmpty = document.getElementById("result-empty");
 const resultContent = document.getElementById("result-content");
 const totalDistanceEl = document.getElementById("total-distance");
 const segmentListEl = document.getElementById("segment-list");
+const treeSectionEl = document.getElementById("tree-section");
+const treeOutputEl = document.getElementById("tree-output");
 
 function haversineDistance(p1, p2) {
   const R = 6371;
@@ -65,6 +81,63 @@ function haversineDistance(p1, p2) {
 
   const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   return R * c;
+}
+
+function getPlaceById(id) {
+  return FIXED_PLACES.find((p) => p.id === id);
+}
+
+function buildAdjacencyList() {
+  const adj = {};
+  FIXED_PLACES.forEach((p) => {
+    adj[p.id] = [];
+  });
+
+  GRAPH_CONNECTIONS.forEach(([u, v]) => {
+    const p1 = getPlaceById(u);
+    const p2 = getPlaceById(v);
+    const weight = haversineDistance(p1, p2);
+    adj[u].push({ node: v, weight });
+    adj[v].push({ node: u, weight });
+  });
+
+  return adj;
+}
+
+const ADJACENCY_LIST = buildAdjacencyList();
+
+function drawGraphEdges() {
+  graphLayerGroup.clearLayers();
+  GRAPH_CONNECTIONS.forEach(([u, v]) => {
+    const p1 = getPlaceById(u);
+    const p2 = getPlaceById(v);
+    L.polyline(
+      [
+        [p1.lat, p1.lng],
+        [p2.lat, p2.lng],
+      ],
+      {
+        color: "#888888",
+        weight: 2,
+        opacity: 0.7,
+        dashArray: "4, 4",
+      }
+    ).addTo(graphLayerGroup);
+  });
+}
+
+function toggleGraph() {
+  showGraph = !showGraph;
+  if (showGraph) {
+    drawGraphEdges();
+    graphLayerGroup.addTo(map);
+    btnGraph.className = "btn btn-active btn-full";
+    btnGraph.textContent = "Sembunyikan Garis Graph";
+  } else {
+    map.removeLayer(graphLayerGroup);
+    btnGraph.className = "btn btn-outline btn-full";
+    btnGraph.textContent = "Tampilkan Garis Graph";
+  }
 }
 
 function createCustomIcon(text, isStart) {
@@ -182,16 +255,127 @@ function calculateGreedyRoute(start, dests) {
   return route;
 }
 
+function runDijkstra(startId) {
+  const distances = {};
+  const previous = {};
+  const visited = new Set();
+
+  FIXED_PLACES.forEach((p) => {
+    distances[p.id] = Infinity;
+    previous[p.id] = null;
+  });
+  distances[startId] = 0;
+
+  while (visited.size < FIXED_PLACES.length) {
+    let currentId = null;
+    let minDist = Infinity;
+
+    FIXED_PLACES.forEach((p) => {
+      if (!visited.has(p.id) && distances[p.id] < minDist) {
+        minDist = distances[p.id];
+        currentId = p.id;
+      }
+    });
+
+    if (currentId === null) break;
+    visited.add(currentId);
+
+    ADJACENCY_LIST[currentId].forEach((neighbor) => {
+      if (visited.has(neighbor.node)) return;
+      const newDist = distances[currentId] + neighbor.weight;
+      if (newDist < distances[neighbor.node]) {
+        distances[neighbor.node] = newDist;
+        previous[neighbor.node] = currentId;
+      }
+    });
+  }
+
+  return { distances, previous };
+}
+
+function getShortestPath(startId, endId) {
+  const { previous } = runDijkstra(startId);
+  const path = [];
+  let curr = endId;
+
+  while (curr !== null) {
+    const place = getPlaceById(curr);
+    path.unshift({
+      id: place.id,
+      label: place.name,
+      lat: place.lat,
+      lng: place.lng,
+    });
+    curr = previous[curr];
+  }
+
+  return path;
+}
+
+function calculateDijkstraRoute(start, dests) {
+  const stops = [start, ...dests];
+  const fullRoute = [start];
+
+  for (let i = 0; i < stops.length - 1; i++) {
+    const subPath = getShortestPath(stops[i].id, stops[i + 1].id);
+    for (let j = 1; j < subPath.length; j++) {
+      fullRoute.push(subPath[j]);
+    }
+  }
+
+  return fullRoute;
+}
+
+function buildShortestPathTreeText(startId) {
+  const { distances, previous } = runDijkstra(startId);
+  const children = {};
+  FIXED_PLACES.forEach((p) => {
+    children[p.id] = [];
+  });
+
+  FIXED_PLACES.forEach((p) => {
+    const parent = previous[p.id];
+    if (parent !== null) {
+      children[parent].push(p.id);
+    }
+  });
+
+  const lines = [];
+  function dfs(nodeId, prefix, isLast) {
+    const place = getPlaceById(nodeId);
+    const distStr = distances[nodeId].toFixed(2);
+    if (nodeId === startId) {
+      lines.push(`${place.name} (0.00 km)`);
+    } else {
+      const connector = isLast ? "└── " : "├── ";
+      lines.push(`${prefix}${connector}${place.name} (${distStr} km)`);
+    }
+
+    const childList = children[nodeId];
+    childList.forEach((childId, idx) => {
+      const nextPrefix = nodeId === startId ? "" : prefix + (isLast ? "    " : "│   ");
+      dfs(childId, nextPrefix, idx === childList.length - 1);
+    });
+  }
+
+  dfs(startId, "", true);
+  return lines.join("\n");
+}
+
 function calculateAndDisplayRoute() {
   if (!startPoint || destinations.length < 2) {
     alert("Pilih 1 Titik Awal dan minimal 2 Titik Tujuan terlebih dahulu.");
     return;
   }
 
-  const orderedPoints =
-    algoMode === "order"
-      ? calculateInOrderRoute(startPoint, destinations)
-      : calculateGreedyRoute(startPoint, destinations);
+  let orderedPoints;
+  if (algoMode === "order") {
+    orderedPoints = calculateInOrderRoute(startPoint, destinations);
+  } else if (algoMode === "greedy") {
+    orderedPoints = calculateGreedyRoute(startPoint, destinations);
+  } else {
+    orderedPoints = calculateDijkstraRoute(startPoint, destinations);
+  }
 
   clearRouteLine();
   const latLngs = orderedPoints.map((p) => [p.lat, p.lng]);
@@ -219,6 +403,14 @@ function calculateAndDisplayRoute() {
   }
 
   totalDistanceEl.textContent = `${totalDistance.toFixed(2)} km`;
+
+  if (algoMode === "dijkstra") {
+    treeOutputEl.textContent = buildShortestPathTreeText(startPoint.id);
+    treeSectionEl.classList.remove("hidden");
+  } else {
+    treeSectionEl.classList.add("hidden");
+  }
+
   resultEmpty.classList.add("hidden");
   resultContent.classList.remove("hidden");
 }
@@ -247,13 +439,9 @@ function setClickMode(mode) {
 
 function setAlgoMode(mode) {
   algoMode = mode;
-  if (mode === "order") {
-    btnAlgoOrder.className = "btn btn-active";
-    btnAlgoGreedy.className = "btn btn-outline";
-  } else {
-    btnAlgoOrder.className = "btn btn-outline";
-    btnAlgoGreedy.className = "btn btn-active";
-  }
+  btnAlgoOrder.className = mode === "order" ? "btn btn-active" : "btn btn-outline";
+  btnAlgoGreedy.className = mode === "greedy" ? "btn btn-active" : "btn btn-outline";
+  btnAlgoDijkstra.className = mode === "dijkstra" ? "btn btn-active" : "btn btn-outline";
 }
 
 function resetAll() {
@@ -299,7 +487,9 @@ btnModeDest.addEventListener("click", () => setClickMode("dest"));
 
 btnAlgoOrder.addEventListener("click", () => setAlgoMode("order"));
 btnAlgoGreedy.addEventListener("click", () => setAlgoMode("greedy"));
+btnAlgoDijkstra.addEventListener("click", () => setAlgoMode("dijkstra"));
 
+btnGraph.addEventListener("click", toggleGraph);
 btnCalc.addEventListener("click", calculateAndDisplayRoute);
 btnSample.addEventListener("click", loadSampleData);
 btnClear.addEventListener("click", resetAll);

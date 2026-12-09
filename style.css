@@ -123,6 +123,10 @@ body {
   gap: 8px;
 }
 
+.algo-toggle-3 {
+  grid-template-columns: 1fr;
+}
+
 .hint {
   font-size: 0.82rem;
   color: var(--muted);
@@ -225,6 +229,22 @@ body {
 
 .hidden {
   display: none;
+}
+
+.tree-section {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.tree-output {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  padding: 10px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .map-wrap {
