@@ -4,7 +4,7 @@
 );
 
 const map = L.map("map", {
-  center: [-7.2819, 112.7953],
+  center: [-7.2824, 112.7949],
   zoom: 14,
   minZoom: 12,
   maxBounds: surabayaTimurBounds,
@@ -16,13 +16,21 @@ L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_M
   maxZoom: 19,
 }).addTo(map);
 
+const FIXED_PLACES = [
+  { id: "its", name: "ITS", lat: -7.2824, lng: 112.7949 },
+  { id: "galaxy", name: "Galaxy Mall", lat: -7.2756, lng: 112.7806 },
+  { id: "pakuwon", name: "Pakuwon City", lat: -7.2747, lng: 112.8065 },
+  { id: "hangtuah", name: "Universitas Hang Tuah", lat: -7.2913, lng: 112.7985 },
+  { id: "kogu", name: "Kogu Space", lat: -7.2892, lng: 112.7970 },
+];
+
 let clickMode = "start";
 let algoMode = "order";
 
 let startPoint = null;
 let destinations = [];
-let nextDestId = 1;
 let routeLayer = null;
+const placeMarkers = {};
 
 const btnModeStart = document.getElementById("mode-start");
 const btnModeDest = document.getElementById("mode-dest");
@@ -68,56 +76,73 @@ function createCustomIcon(text, isStart) {
   });
 }
 
-function setStartPoint(lat, lng) {
-  if (startPoint && startPoint.marker) {
-    map.removeLayer(startPoint.marker);
-  }
-  const marker = L.marker([lat, lng], {
-    icon: createCustomIcon("S", true),
-  })
-    .addTo(map)
-    .bindPopup("Titik Awal (Start)");
+function updateMarkerIcons() {
+  FIXED_PLACES.forEach((place) => {
+    const marker = placeMarkers[place.id];
+    if (!marker) return;
 
-  startPoint = { lat, lng, label: "Titik Awal (S)", marker };
-  startLabel.textContent = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    if (startPoint && startPoint.id === place.id) {
+      marker.setIcon(createCustomIcon("S", true));
+    } else {
+      const destIdx = destinations.findIndex((d) => d.id === place.id);
+      if (destIdx !== -1) {
+        marker.setIcon(createCustomIcon(String(destIdx + 1), false));
+      } else {
+        marker.setIcon(createCustomIcon("•", false));
+      }
+    }
+  });
+}
 
+function setStartPoint(place) {
+  destinations = destinations.filter((d) => d.id !== place.id);
+  startPoint = { id: place.id, label: place.name, lat: place.lat, lng: place.lng };
+  startLabel.textContent = place.name;
+
+  renderDestinationList();
+  updateMarkerIcons();
   setClickMode("dest");
   clearRouteLine();
 }
 
-function addDestination(lat, lng) {
-  const id = nextDestId++;
-  const label = `Tujuan ${id}`;
-  const marker = L.marker([lat, lng], {
-    icon: createCustomIcon(String(id), false),
-  })
-    .addTo(map)
-    .bindPopup(label);
+function addDestination(place) {
+  if (startPoint && startPoint.id === place.id) {
+    alert(`${place.name} sudah dipilih sebagai Titik Awal.`);
+    return;
+  }
+  if (destinations.some((d) => d.id === place.id)) {
+    alert(`${place.name} sudah ada di daftar tujuan.`);
+    return;
+  }
 
-  destinations.push({ id, label, lat, lng, marker });
+  destinations.push({
+    id: place.id,
+    label: place.name,
+    lat: place.lat,
+    lng: place.lng,
+  });
+
   renderDestinationList();
+  updateMarkerIcons();
   clearRouteLine();
 }
 
 function removeDestination(id) {
-  const idx = destinations.findIndex((d) => d.id === id);
-  if (idx === -1) return;
-
-  map.removeLayer(destinations[idx].marker);
-  destinations.splice(idx, 1);
+  destinations = destinations.filter((d) => d.id !== id);
   renderDestinationList();
+  updateMarkerIcons();
   clearRouteLine();
 }
 
 function renderDestinationList() {
   destListEl.innerHTML = "";
-  destinations.forEach((dest) => {
+  destinations.forEach((dest, idx) => {
     const li = document.createElement("li");
     li.className = "dest-item";
     li.innerHTML = `
       <div class="dest-info">
-        <span class="badge badge-dest">${dest.id}</span>
-        <span>${dest.label} (${dest.lat.toFixed(3)}, ${dest.lng.toFixed(3)})</span>
+        <span class="badge badge-dest">${idx + 1}</span>
+        <span>${dest.label}</span>
       </div>
       <button class="btn-remove" title="Hapus" type="button">&times;</button>
     `;
@@ -212,11 +237,11 @@ function setClickMode(mode) {
   if (mode === "start") {
     btnModeStart.className = "btn btn-active";
     btnModeDest.className = "btn btn-outline";
-    hintText.innerHTML = "Klik peta untuk menentukan <strong>Titik Awal</strong>.";
+    hintText.innerHTML = "Klik salah satu lokasi di peta untuk menentukan <strong>Titik Awal</strong>.";
   } else {
     btnModeStart.className = "btn btn-outline";
     btnModeDest.className = "btn btn-active";
-    hintText.innerHTML = "Klik peta untuk menambah <strong>Titik Tujuan</strong>.";
+    hintText.innerHTML = "Klik lokasi di peta untuk menambah <strong>Titik Tujuan</strong>.";
   }
 }
 
@@ -232,39 +257,41 @@ function setAlgoMode(mode) {
 }
 
 function resetAll() {
-  if (startPoint && startPoint.marker) {
-    map.removeLayer(startPoint.marker);
-  }
   startPoint = null;
   startLabel.textContent = "Belum dipilih";
-
-  destinations.forEach((d) => map.removeLayer(d.marker));
   destinations = [];
-  nextDestId = 1;
   renderDestinationList();
-
+  updateMarkerIcons();
   clearRouteLine();
   setClickMode("start");
 }
 
 function loadSampleData() {
   resetAll();
-
-  setStartPoint(-7.2819, 112.7953);
-  addDestination(-7.2698, 112.7832);
-  addDestination(-7.2505, 112.8012);
-  addDestination(-7.3112, 112.7825);
-  addDestination(-7.2755, 112.8085);
+  setStartPoint(FIXED_PLACES[0]);
+  addDestination(FIXED_PLACES[1]);
+  addDestination(FIXED_PLACES[2]);
+  addDestination(FIXED_PLACES[3]);
+  addDestination(FIXED_PLACES[4]);
   calculateAndDisplayRoute();
 }
 
-map.on("click", (e) => {
-  const { lat, lng } = e.latlng;
-  if (clickMode === "start") {
-    setStartPoint(lat, lng);
-  } else {
-    addDestination(lat, lng);
-  }
+FIXED_PLACES.forEach((place) => {
+  const marker = L.marker([place.lat, place.lng], {
+    icon: createCustomIcon("•", false),
+  })
+    .addTo(map)
+    .bindTooltip(place.name, { direction: "top", offset: [0, -10] });
+
+  marker.on("click", () => {
+    if (clickMode === "start") {
+      setStartPoint(place);
+    } else {
+      addDestination(place);
+    }
+  });
+
+  placeMarkers[place.id] = marker;
 });
 
 btnModeStart.addEventListener("click", () => setClickMode("start"));
