@@ -50,20 +50,14 @@
 
       <section class="panel">
         <h2>2. Metode Rute</h2>
-        <div class="algo-toggle algo-toggle-3" role="group" aria-label="Metode perhitungan rute">
+        <div class="algo-toggle" role="group" aria-label="Metode perhitungan rute">
           <button id="algo-order" class="btn btn-active" type="button">
             Sesuai Urutan
           </button>
           <button id="algo-greedy" class="btn btn-outline" type="button">
             Otomatis (Greedy)
           </button>
-          <button id="algo-dijkstra" class="btn btn-outline" type="button">
-            Dijkstra (Graph)
-          </button>
         </div>
-        <button id="btn-graph" class="btn btn-outline btn-full" type="button">
-          Tampilkan Garis Graph
-        </button>
         <button id="btn-calc" class="btn btn-primary btn-full" type="button">
           Hitung &amp; Tampilkan Rute
         </button>
@@ -81,10 +75,6 @@
           </div>
           <h3>Urutan Kunjungan &amp; Jarak Ruas</h3>
           <ol id="segment-list" class="segment-list"></ol>
-          <div id="tree-section" class="tree-section hidden">
-            <h3>Shortest Path Tree (dari Titik Awal)</h3>
-            <pre id="tree-output" class="tree-output"></pre>
-          </div>
         </div>
       </section>
     </aside>
